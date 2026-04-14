@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import {
+import { useEffect, useMemo, useRef, useState } from "react";import {
   Search,
   Trash2,
   Scan,
@@ -46,6 +45,10 @@ export function PosScreen() {
   const [showQrManageModal, setShowQrManageModal] = useState(false);
   const [qrUploading, setQrUploading] = useState(false);
 
+  const barcodeRef = useRef<HTMLInputElement | null>(null);
+  const receiveRef = useRef<HTMLInputElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
+
   const quickAmounts = [100, 500, 1000];
 
   const formatNumber = (value: number) =>
@@ -78,6 +81,18 @@ export function PosScreen() {
     if (!error && data?.qr_image_url) {
       setQrImageUrl(data.qr_image_url);
     }
+  };
+
+  const openCashDrawer = () => {
+    const esc = "\x1B";
+    const drawer = esc + "p" + "\x00" + "\x19" + "\xFA";
+
+    const iframe = document.createElement("iframe");
+    iframe.style.display = "none";
+    document.body.appendChild(iframe);
+
+    iframe.contentWindow?.document.write(drawer);
+    iframe.contentWindow?.print();
   };
 
   const saveQrImageUrl = async (imageUrl: string) => {
@@ -300,20 +315,32 @@ export function PosScreen() {
   }, [products, searchQuery]);
 
   const handleScan = () => {
-    const barcode = barcodeInput.trim();
+  const barcode = barcodeInput.trim();
 
-    if (!barcode) return;
+  if (!barcode) {
+    barcodeRef.current?.blur();
+    return;
+  }
 
-    const foundProduct = products.find((p) => p.barcode === barcode);
+  const foundProduct = products.find((p) => p.barcode === barcode);
 
-    if (!foundProduct) {
+  if (!foundProduct) {
+    barcodeRef.current?.blur();
+
+    setTimeout(() => {
       alert("ไม่พบสินค้าจากบาร์โค้ดนี้");
-      return;
-    }
+    }, 200);
 
-    addToCart(foundProduct);
-    setBarcodeInput("");
-  };
+    return;
+  }
+
+  addToCart(foundProduct);
+  setBarcodeInput("");
+
+  setTimeout(() => {
+    barcodeRef.current?.blur();
+  }, 50);
+};
 
   const canPay =
     cart.length > 0 &&
@@ -413,9 +440,17 @@ export function PosScreen() {
       }
 
       setShowQrModal(false);
+      // เปิดหน้าปริ้นใบเสร็จ
+      window.open(`/bill-print/${saleData.id}?print=true`, "_blank");
+
+      setTimeout(() => {
+        openCashDrawer();
+      }, 500);
+
       alert(`ชำระเงินสำเร็จ\nเลขที่บิล: ${saleData.sale_no}`);
       clearCart();
       await loadProducts();
+
     } catch (error: any) {
       console.error("handlePay error:", error);
 
@@ -449,10 +484,21 @@ export function PosScreen() {
             <div className="relative">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-6 h-6" />
               <input
+                ref={searchRef}
                 type="text"
                 placeholder="ค้นหาสินค้า..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
+
+                    setTimeout(() => {
+                      searchRef.current?.blur();
+                    }, 50);
+                  }
+                }}
                 className="w-full pl-14 pr-4 py-4 text-lg border-2 border-gray-300 rounded-xl focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -461,16 +507,29 @@ export function PosScreen() {
               <div className="relative flex-1">
                 <Scan className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-6 h-6" />
                 <input
+                  ref={barcodeRef}
                   type="text"
                   placeholder="สแกนบาร์โค้ด..."
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
-                  onKeyDown={(e) => e.key === "Enter" && handleScan()}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+
+                      setTimeout(() => {
+                        handleScan();
+                      }, 50);
+                    }
+                  }}
                   className="w-full pl-14 pr-4 py-4 text-lg border-2 border-gray-300 rounded-xl focus:outline-none focus:border-blue-500"
                 />
               </div>
               <button
-                onClick={handleScan}
+                onClick={() => {
+                  handleScan();
+                  barcodeRef.current?.blur();
+                }}
                 className="px-8 bg-blue-600 text-white rounded-xl hover:bg-blue-700 active:scale-95 transition-transform"
               >
                 สแกน
@@ -756,6 +815,7 @@ export function PosScreen() {
               <div>
                 <label className="text-lg block mb-2">รับเงิน:</label>
                 <input
+                  ref={receiveRef}
                   type="text"
                   value={receivedAmount ? formatNumber(receivedAmount) : ""}
                   onChange={(e) => {
@@ -764,7 +824,13 @@ export function PosScreen() {
                       setReceivedAmount(Number(raw));
                     }
                   }}
-                  className="w-full px-4 py-4 text-xl border-2 border-gray-300 rounded-xl"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      receiveRef.current?.blur();
+                    }
+                  }}
+                  className="w-full px-4 py-4 text-xl border-2 border-gray-300 rounded-xl focus:outline-none focus:border-blue-500"
                   placeholder="0"
                 />
 

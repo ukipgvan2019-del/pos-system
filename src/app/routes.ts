@@ -5,6 +5,7 @@ import { ProductManagement } from "./components/product-management";
 import { InventoryManagement } from "./components/inventory-management";
 import { Reports } from "./components/reports";
 import { Bill } from "./components/bill-management";
+import { BillPrint } from "./components/bill-print";
 
 export const router = createBrowserRouter([
   {
@@ -15,8 +16,12 @@ export const router = createBrowserRouter([
       { path: "products", Component: ProductManagement },
       { path: "inventory", Component: InventoryManagement },
       { path: "reports", Component: Reports },
-      { path: "bill", Component: Bill,
-}
+      { path: "bill", Component: Bill },
     ],
+  },
+
+  {
+    path: "/bill-print/:id",
+    Component: BillPrint,
   },
 ]);
